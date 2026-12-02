@@ -12,7 +12,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['eslint.config.mjs','vitest.config.ts', 'tests/*.ts'],
+          allowDefaultProject: ['tests/*/*.ts','eslint.config.mjs','vitest.config.ts', 'tests/*.ts'],
         },
         tsconfigRootDir: import.meta.dirname,
       },

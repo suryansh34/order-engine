@@ -1,4 +1,8 @@
-export { OrderStatus } from './domain/order-status.js';
+export { Money } from './domain/money.js';
+export {OrderItem, type OrderItemInput } from './domain/order-item.js'
+export {OrderStatus} from './domain/order-status.js'; 
+export { InvalidOrderTransitionError, canTransition } from './domain/order-transitions.js'
+export {Order,type CreateOrderInput } from './domain/order.js'
 
 export interface EngineInfo {
   name: string;
