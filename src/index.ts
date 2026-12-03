@@ -4,6 +4,28 @@ export {OrderStatus} from './domain/order-status.js';
 export { InvalidOrderTransitionError, canTransition } from './domain/order-transitions.js'
 export {Order,type CreateOrderInput } from './domain/order.js'
 
+export { 
+  InsufficientStockError,
+  OrderNotFoundError,
+  PaymentFailedError,
+} from './application/error.js'
+
+export type {
+  Clock,
+  IdGenerator,
+  InventoryService,
+  OrderRepository,
+  PaymentGateway,
+} from './application/ports.js';
+
+export { OrderService, type OrderServiceDeps, type PlaceOrderInput } from './application/order-service.js';
+
+export { InMemoryInventoryService } from './infrastructure/in-memory/in-memory-inventory-service.js';
+export { InMemoryOrderRepository } from './infrastructure/in-memory/in-memory-order-repository.js';
+export {
+  InMemoryPaymentGateway,
+  type PaymentRecord,
+} from './infrastructure/in-memory/in-memory-payment-gateway.js';
 export interface EngineInfo {
   name: string;
   version: string;

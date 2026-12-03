@@ -1,0 +1,108 @@
+import { OrderItem, OrderItemInput } from "../domain/order-item.js";
+import { OrderStatus } from "../domain/order-status.js";
+import { InvalidOrderTransitionError, canTransition } from "../domain/order-transitions.js";
+import { Order } from "../domain/order.js";
+import { OrderNotFoundError } from "./error.js";
+
+import type {
+    Clock,
+    IdGenerator,
+    InventoryService,
+    OrderRepository,
+    PaymentGateway,
+} from './ports.js'
+
+export interface OrderServiceDeps {
+    orders: OrderRepository;
+    inventory: InventoryService;
+    payments: PaymentGateway;
+    idGenerator: IdGenerator;
+    clock: Clock;
+}
+
+export interface PlaceOrderInput {
+    customerId: string;
+    items: readonly OrderItemInput[];
+}
+
+export class OrderService {
+    constructor(private readonly deps: OrderServiceDeps) {}
+
+    async placeOrder(input: PlaceOrderInput): Promise<Order> {
+        const items = input.items.map((item)=> OrderItem.create(item));
+        const order = Order.create({
+            id: this.deps.idGenerator.nextId(),
+            customerId: input.customerId,
+            items,
+            now: this.deps.clock.now(),
+        });
+
+        await this.deps.inventory.reserve(order.id, order.items);
+        try {
+            order.confirm(this.deps.clock.now());
+            await this.deps.orders.save(order);
+        } catch(error){
+            await this.deps.inventory.release(order.id, order.items);
+            throw error;
+        }
+        return order;
+    }
+
+    async payOrder(orderId: string): Promise<Order> {
+        const order = await this.requireOrder(orderId);
+        if(!canTransition(order.status,  OrderStatus.PAID)){
+            throw new InvalidOrderTransitionError(order.status, OrderStatus.PAID);
+        }
+
+        await this.deps.payments.charge(order.id, order.total());
+        order.markPaid(this.deps.clock.now());
+        await this.deps.orders.save(order);
+        return order;
+    }
+
+    async fulfillOrder(orderId: string): Promise<Order> {
+        const order = await this.requireOrder(orderId);
+        order.fulfill(this.deps.clock.now());
+        await this.deps.orders.save(order);
+        return order;
+    }
+
+    async shipOrder(orderId: string): Promise<Order> {
+        const order = await this.requireOrder(orderId);
+        order.ship(this.deps.clock.now());
+        await this.deps.orders.save(order);
+        return order;
+    }
+
+    async cancelOrder(orderId: string): Promise<Order> {
+        const order = await this.requireOrder(orderId);
+        if(!canTransition(order.status, OrderStatus.CANCELLED)) {
+            throw new InvalidOrderTransitionError(order.status, OrderStatus.CANCELLED);
+        }
+
+        const wasPaid = order.status === OrderStatus.PAID;
+        order.cancel(this.deps.clock.now());
+
+        if(wasPaid) {
+            await this.deps.payments.refund(order.id, order.total());
+        }
+
+        await this.deps.inventory.release(order.id, order.items);
+        await this.deps.orders.save(order);
+        return order;
+    }
+
+
+    async getOrder(orderId: string): Promise<Order> {
+        return this.requireOrder(orderId);
+    }
+
+
+    private async requireOrder(orderId: string): Promise<Order> {
+        const order = await this.deps.orders.findById(orderId);
+        if(!order) {
+            throw new OrderNotFoundError(orderId);
+        }
+        return order;
+    }
+}

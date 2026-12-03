@@ -1,0 +1,26 @@
+import type { Money } from "../domain/money.js";
+import type { OrderItem } from "../domain/order-item.js";
+import type { Order } from "../domain/order.js";
+
+export interface OrderRepository {
+    save(order: Order): Promise<void>;
+    findById(id: string): Promise<Order | undefined>;
+}
+
+export interface InventoryService {
+    reserve(orderId: string, items: readonly OrderItem[]): Promise<void>;
+    release(orderId: string, items: readonly OrderItem[]): Promise<void>;
+}
+
+export interface PaymentGateway {
+    charge(orderId: string, amount: Money): Promise<void>;
+    refund(orderId: string, amount: Money): Promise<void>;
+}
+
+export interface IdGenerator {
+    nextId(): string;
+}
+
+export interface Clock {
+    now(): Date;
+}
