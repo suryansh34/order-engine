@@ -1,0 +1,162 @@
+/* 
+
+GET /orders/:id -> 200
+POST pay, fulfill, ship, cancel -> 200
+
+!createServer wraps void handleRequest(...) so ESLint's no-misused-promises rule stays happy.
+
+!parsePlaceOrderBody validates the raw JSON payload before it ever touches your domain layer, throwing HttpValidationError (400) for bad input.
+ */
+
+import { createServer, ServerResponse, type IncomingMessage, type Server} from 'node:http';
+import type {
+    OrderService,
+    PlaceOrderInput
+} from '../../application/order-service.js'
+import { Money } from '../../domain/money.js';
+import type { OrderItemInput } from '../../domain/order-item.js';
+import { HttpValidationError, mapErrorToHttp } from './error-handler.js';
+import { toOrderDto } from './order-mapper.js';
+
+export function createOrderServer(orderService: OrderService): Server {
+    return createServer((req,res)=>{
+        void handleRequest(orderService,req, res);
+    });
+}
+
+async function handleRequest (
+    orderService: OrderService,
+    req: IncomingMessage,
+    res: ServerResponse,
+): Promise<void> {
+    try{
+        const method = req.method ?? 'GET';
+        const url = new URL(req.url ?? '/', 'http:localhost');
+        const path = url.pathname;
+
+        if(method === 'GET' && path === '/health') {
+            sendJson(res, 200, {status: 'ok'});
+            return;
+        }
+
+        if(method === 'POST' && path === '/orders') {
+            const body = await readJsonBody(req);
+            const input = parsePlaceOrderBody(body);
+            const order = await orderService.placeOrder(input);
+            sendJson(res, 201, toOrderDto(order));
+            return;
+        }
+
+        const orderMatch = /^\/orders\/([^/]+)$/.exec(path);
+        if(method === 'GET' && orderMatch?.[1]) {
+            const orderId = decodeURIComponent(orderMatch[1]);
+            const order = await orderService.getOrder(orderId);
+            sendJson(res, 200, toOrderDto(order));
+            return;
+        }
+
+        const  actionMatch = /^\/orders\/([^/]+)\/(pay|fulfill|ship|cancel)$/.exec(path);
+        if(method === 'POST' && actionMatch?.[1] && actionMatch[2]) {
+            const orderId = decodeURIComponent(actionMatch[1]);
+            const action = actionMatch[2];
+            const order = await runOrderAction(orderService, orderId, action);
+            sendJson(res, 200, toOrderDto(order));
+            return;
+        }
+
+        sendJson(res, 400, {
+            error: 'NotFound',
+            message: `Route ${method} ${path} not found`,            
+        });
+    }catch(error){
+        const mapped = mapErrorToHttp(error);
+        sendJson(res, mapped.statusCode, mapped.body);
+    }
+}
+
+function runOrderAction(orderService: OrderService, orderId: string, action: string) {
+    switch(action) {
+        case 'pay':
+            return orderService.payOrder(orderId);
+        case 'fulfill':
+            return orderService.fulfillOrder(orderId);
+        case 'ship':
+            return orderService.shipOrder(orderId);
+        case 'cancel':
+            return orderService.cancelOrder(orderId);
+        default:
+            throw new HttpValidationError(`Unsupported action: ${action}`);
+    }
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    }
+    const raw = Buffer.concat(chunks).toString('utf8').trim();
+    if(raw.length === 0){
+        throw new HttpValidationError('Request body must not be empty');
+    }
+    return JSON.parse(raw) as unknown;
+}
+
+function parsePlaceOrderBody(body: unknown): PlaceOrderInput {
+    if(typeof body !== 'object' || body === null) {
+        throw new HttpValidationError('Request must not be a JSOn Object');
+    }
+
+    const record = body as Record<string, unknown>;
+    if(typeof record.customerId !== 'string' || record.customerId.trim().length === 0){
+        throw new HttpValidationError("customerId must not be empty");
+    }
+
+    if(!Array.isArray(record.items) || record.items.length === 0){
+        throw new HttpValidationError('item must be a non-empty array');
+    }
+
+    const items: OrderItemInput[] = record.items.map((rawItem,index)=> {
+        if(typeof rawItem !== 'object' || rawItem === null) {
+            throw new HttpValidationError(`items[${index}] must be an object`);
+        }
+        const item = rawItem as Record<string, unknown>;
+
+        if(typeof item.sku !== 'string' || item.sku.trim().length === 0) {
+            throw new HttpValidationError(`items[${index}].sku must be a non-empty string`)
+        }
+        if(typeof item.name !== 'string' || item.name.trim().length === 0) {
+            throw new HttpValidationError(`items[${index}].name must be a non-empty string`)
+        }
+
+        if(typeof item.quantity !== 'number') {
+            throw new HttpValidationError(`items[${index}].quantity must be a number`);
+        }
+
+        if(typeof item.unitPrice !== 'object' || item.unitPrice === null) {
+            throw new HttpValidationError(`items[${index}].unitPrice must be an object`);
+        }
+
+        const price = item.unitPrice as Record<string, unknown>;
+        if(typeof price.amount !== 'number' || typeof price.currency !== 'string') {
+            throw new HttpValidationError(
+                `items[${index}],unitPrice must have numeric amount and string currency`,
+            );
+        }
+        return {
+            sku: item.sku,
+            name: item.name,
+            quantity: item.quantity,
+            unitPrice: Money.of(price.amount, price.currency),
+        };
+    });
+        
+        return {
+            customerId: record.customerId,
+            items,
+        };
+    };
+    
+function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
+    res.writeHead(statusCode, { 'Content-Type' : 'application/json'});
+    res.end(JSON.stringify(payload));
+}

@@ -37,3 +37,12 @@ export function engineInfo(): EngineInfo {
     version: '0.1.0',
   };
 }
+
+export { createOrderServer} from './infrastructure/http/create-server.js';
+export { HttpValidationError, mapErrorToHttp, type HttpErrorResponse } from './infrastructure/http/error-handler.js';
+export {
+  toOrderDto,
+  type MoneyDto,
+  type OrderDto,
+  type OrderItemDto,
+} from './infrastructure/http/order-mapper.js';
