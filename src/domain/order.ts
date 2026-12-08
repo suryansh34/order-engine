@@ -1,3 +1,5 @@
+// Import OrderDomainEvent at the top:
+import type { OrderDomainEvent } from './order-events.js';
 import {Money} from './money.js'
 import { OrderItem } from './order-item.js'
 import { OrderStatus } from './order-status.js'
@@ -18,6 +20,7 @@ export class Order {
     readonly createdAt: Date;
     private _status: OrderStatus;
     private _updatedAt: Date;
+    private domainEvents: OrderDomainEvent[] = [];
 
 
 
@@ -60,8 +63,25 @@ static create(input: CreateOrderInput): Order {
         }
     }
 
-    const timestamp = input.now ?? new Date();
-    return new Order(id, customerId, [...input.items], OrderStatus.PENDING,timestamp,timestamp);
+    // const timestamp = input.now ?? new Date();
+    // return new Order(id, customerId, [...input.items], OrderStatus.PENDING,timestamp,timestamp);
+        const timestamp = input.now ?? new Date();
+    const order = new Order(
+      id,
+      customerId,
+      [...input.items],
+      OrderStatus.PENDING,
+      timestamp,
+      timestamp,
+    );
+    order.record({
+      type: 'OrderCreated',
+      orderId: order.id,
+      customerId: order.customerId,
+      total: order.total(),
+      occurredAt: timestamp,
+    });
+    return order;
     
     
 }
@@ -84,20 +104,62 @@ static create(input: CreateOrderInput): Order {
         }
         return sum;
     }  
-        confirm(now?: Date): void {
-            this.transitionTo(OrderStatus.CONFIRMED, now);
+        pullDomainEvents(): OrderDomainEvent[] {
+        const events = [...this.domainEvents];
+        this.domainEvents = [];
+        return events;
         }
-        markPaid(now?: Date): void {
-            this.transitionTo(OrderStatus.PAID, now);
-        }
-        fulfill(now?: Date): void {
-            this.transitionTo(OrderStatus.FULFILLED, now);
-        }
-        ship(now?: Date): void {
-            this.transitionTo(OrderStatus.SHIPPED, now);
-        }
-        cancel(now?: Date): void {
-            this.transitionTo(OrderStatus.CANCELLED, now);
+
+          confirm(now?: Date): void {
+    this.transitionTo(OrderStatus.CONFIRMED, now);
+    this.record({
+      type: 'OrderConfirmed',
+      orderId: this.id,
+      occurredAt: this._updatedAt,
+    });
+  }
+
+  markPaid(now?: Date): void {
+    this.transitionTo(OrderStatus.PAID, now);
+    this.record({
+      type: 'OrderPaid',
+      orderId: this.id,
+      amount: this.total(),
+      occurredAt: this._updatedAt,
+    });
+  }
+
+  fulfill(now?: Date): void {
+    this.transitionTo(OrderStatus.FULFILLED, now);
+    this.record({
+      type: 'OrderFulfilled',
+      orderId: this.id,
+      occurredAt: this._updatedAt,
+    });
+  }
+
+  ship(now?: Date): void {
+    this.transitionTo(OrderStatus.SHIPPED, now);
+    this.record({
+      type: 'OrderShipped',
+      orderId: this.id,
+      occurredAt: this._updatedAt,
+    });
+  }
+
+  cancel(now?: Date): void {
+    const previousStatus = this._status;
+    this.transitionTo(OrderStatus.CANCELLED, now);
+    this.record({
+      type: 'OrderCancelled',
+      orderId: this.id,
+      previousStatus,
+      occurredAt: this._updatedAt,
+    });
+  }
+        
+        private record(event: OrderDomainEvent): void {
+            this.domainEvents.push(event);
         }
         
         private transitionTo(next: OrderStatus, now?: Date): void {

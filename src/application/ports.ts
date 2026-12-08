@@ -1,4 +1,5 @@
 import type { Money } from "../domain/money.js";
+import type { OrderDomainEvent } from "../domain/order-events.js";
 import type { OrderItem } from "../domain/order-item.js";
 import type { Order } from "../domain/order.js";
 
@@ -15,6 +16,11 @@ export interface InventoryService {
 export interface PaymentGateway {
     charge(orderId: string, amount: Money): Promise<void>;
     refund(orderId: string, amount: Money): Promise<void>;
+}
+
+// Import OrderDomainEvent at the top and add EventBus:
+export interface EventBus {
+    publish(events: readonly OrderDomainEvent[]): Promise<void>;
 }
 
 export interface IdGenerator {

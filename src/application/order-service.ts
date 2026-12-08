@@ -4,25 +4,36 @@ import { InvalidOrderTransitionError, canTransition } from "../domain/order-tran
 import { Order } from "../domain/order.js";
 import { OrderNotFoundError } from "./error.js";
 
+
 import type {
     Clock,
     IdGenerator,
     InventoryService,
     OrderRepository,
     PaymentGateway,
+    EventBus
 } from './ports.js'
+
+// export interface OrderServiceDeps {
+//     orders: OrderRepository;
+//     inventory: InventoryService;
+//     payments: PaymentGateway;
+//     idGenerator: IdGenerator;
+//     clock: Clock;
+// }
+
+export interface PlaceOrderInput {
+    customerId: string;
+    items: readonly OrderItemInput[];
+}
 
 export interface OrderServiceDeps {
     orders: OrderRepository;
     inventory: InventoryService;
     payments: PaymentGateway;
+    eventBus: EventBus;
     idGenerator: IdGenerator;
     clock: Clock;
-}
-
-export interface PlaceOrderInput {
-    customerId: string;
-    items: readonly OrderItemInput[];
 }
 
 export class OrderService {
@@ -41,6 +52,7 @@ export class OrderService {
         try {
             order.confirm(this.deps.clock.now());
             await this.deps.orders.save(order);
+            await this.deps.eventBus.publish(order.pullDomainEvents())
         } catch(error){
             await this.deps.inventory.release(order.id, order.items);
             throw error;
@@ -57,6 +69,7 @@ export class OrderService {
         await this.deps.payments.charge(order.id, order.total());
         order.markPaid(this.deps.clock.now());
         await this.deps.orders.save(order);
+        await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;
     }
 
@@ -64,6 +77,7 @@ export class OrderService {
         const order = await this.requireOrder(orderId);
         order.fulfill(this.deps.clock.now());
         await this.deps.orders.save(order);
+        await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;
     }
 
@@ -71,6 +85,7 @@ export class OrderService {
         const order = await this.requireOrder(orderId);
         order.ship(this.deps.clock.now());
         await this.deps.orders.save(order);
+        await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;
     }
 
@@ -89,6 +104,7 @@ export class OrderService {
 
         await this.deps.inventory.release(order.id, order.items);
         await this.deps.orders.save(order);
+        await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;
     }
 

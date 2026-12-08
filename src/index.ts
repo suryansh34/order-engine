@@ -4,6 +4,21 @@ export {OrderStatus} from './domain/order-status.js';
 export { InvalidOrderTransitionError, canTransition } from './domain/order-transitions.js'
 export {Order,type CreateOrderInput } from './domain/order.js'
 
+// Add exports for order-events.js, EventBus, and InMemoryEventBus:
+export type {
+  OrderCancelledEvent,
+  OrderConfirmedEvent,
+  OrderCreatedEvent,
+  OrderDomainEvent,
+  OrderEventType,
+  OrderFulfilledEvent,
+  OrderPaidEvent,
+  OrderShippedEvent,
+} from './domain/order-events.js'
+
+export type {EventBus} from './application/ports.js'
+export { InMemoryEventBus} from './infrastructure/in-memory/in-memory-event-bus.js'
+
 export { 
   InsufficientStockError,
   OrderNotFoundError,

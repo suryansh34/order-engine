@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  InMemoryEventBus,
   InMemoryInventoryService,
   InMemoryOrderRepository,
   InMemoryPaymentGateway,
@@ -17,6 +18,7 @@ function createTestHarness() {
   const orders = new InMemoryOrderRepository();
   const inventory = new InMemoryInventoryService();
   const payments = new InMemoryPaymentGateway();
+  const eventBus = new InMemoryEventBus();
 
   let seq = 0;
   const idGenerator: IdGenerator = {
@@ -32,6 +34,7 @@ function createTestHarness() {
     orders,
     inventory,
     payments,
+    eventBus,
     idGenerator,
     clock,
   });
@@ -41,6 +44,7 @@ function createTestHarness() {
     orders,
     inventory,
     payments,
+    eventBus,
     advanceTime: (date: Date) => {
       currentTime = date;
     },
@@ -146,6 +150,24 @@ describe('OrderService', () => {
     expect(inventory.getStock('SKU-1')).toBe(4);
     expect(payments.refunds).toHaveLength(1);
     expect(payments.refunds[0]?.amount.equals(Money.of(10000, 'USD'))).toBe(true);
+  });
+
+  it('publishes domain events in order and not on failure', async () => {
+    const { service, inventory, payments, eventBus } = createTestHarness();
+    inventory.seedStock('SKU-1', 2);
+
+    await service.placeOrder({
+      customerId: 'cust-1',
+      items: [{ sku: 'SKU-1', name: 'Keyboard', quantity: 1, unitPrice: Money.of(5000, 'USD') }],
+    });
+
+    payments.failNextChargesWith('Card declined');
+    await expect(service.payOrder('ord-1')).rejects.toThrow(PaymentFailedError);
+
+    expect(eventBus.publishedEvents.map((e) => e.type)).toEqual([
+      'OrderCreated',
+      'OrderConfirmed',
+    ]);
   });
 
   it('throws OrderNotFoundError for unknown order id', async () => {
