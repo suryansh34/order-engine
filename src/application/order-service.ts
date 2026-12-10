@@ -52,11 +52,11 @@ export class OrderService {
         try {
             order.confirm(this.deps.clock.now());
             await this.deps.orders.save(order);
-            await this.deps.eventBus.publish(order.pullDomainEvents())
         } catch(error){
             await this.deps.inventory.release(order.id, order.items);
             throw error;
         }
+        await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;
     }
 
@@ -96,13 +96,13 @@ export class OrderService {
         }
 
         const wasPaid = order.status === OrderStatus.PAID;
-        order.cancel(this.deps.clock.now());
-
+        
         if(wasPaid) {
             await this.deps.payments.refund(order.id, order.total());
         }
-
+        
         await this.deps.inventory.release(order.id, order.items);
+        order.cancel(this.deps.clock.now());
         await this.deps.orders.save(order);
         await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;

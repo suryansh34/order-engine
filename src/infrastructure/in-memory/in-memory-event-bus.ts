@@ -22,7 +22,7 @@ export class InMemoryEventBus implements EventBus {
     async publish(events: readonly OrderDomainEvent[]): Promise<void> {
         for(const event of events) {
             this.publishedEvents.push(event);
-            const subscribers = this.handlers.get(event.type) ?? [];
+            const subscribers = [...(this.handlers.get(event.type) ?? [])]; //fixed copying the array before iterating
             for(const handler of subscribers) {
                 await handler(event);
             }

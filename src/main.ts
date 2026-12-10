@@ -13,7 +13,9 @@ import { InMemoryEventBus } from "./infrastructure/in-memory/in-memory-event-bus
 import { InMemoryInventoryService } from "./infrastructure/in-memory/in-memory-inventory-service.js";
 import { InMemoryOrderRepository } from "./infrastructure/in-memory/in-memory-order-repository.js";
 import { InMemoryPaymentGateway } from "./infrastructure/in-memory/in-memory-payment-gateway.js";
+import { InMemoryIdempotencyStore } from "./infrastructure/in-memory/in-memory-idempotency-store.js";
 
+const idempotencyStore = new InMemoryIdempotencyStore();
 const orders = new InMemoryOrderRepository();
 const inventory = new InMemoryInventoryService();
 const payments = new InMemoryPaymentGateway();
@@ -27,6 +29,15 @@ eventBus.subscribe('OrderPaid', (e) => {
 });
 eventBus.subscribe('OrderCancelled', (e) => {
     console.log(`[Event] OrderCancelled: ${e.orderId}`);
+});
+eventBus.subscribe('OrderConfirmed', (e) => {
+  console.log(`[Event] OrderConfirmed: ${e.orderId}`);
+});
+eventBus.subscribe('OrderFulfilled', (e) => {
+  console.log(`[Event] OrderFulfilled: ${e.orderId}`);
+});
+eventBus.subscribe('OrderShipped', (e) => {
+  console.log(`[Event] OrderShipped: ${e.orderId}`);
 });
 
 // seed sample stock for local testing
@@ -43,7 +54,7 @@ const orderService = new OrderService({
 });
 
 const port = Number(process.env.PORT ?? 3000);
-const server = createOrderServer(orderService);
+const server = createOrderServer(orderService, idempotencyStore);
 
 server.listen(port, () => {
     console.log(`OrderEngine HTTP server listening on http://localhost:${port}`);

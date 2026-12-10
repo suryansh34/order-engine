@@ -27,6 +27,18 @@ export interface IdGenerator {
     nextId(): string;
 }
 
+export interface IdempotencyRecord {
+    key: string;
+    requestHash: string;
+    statusCode: number;
+    body: unknown;
+}
+
+export interface IdempotencyStore {
+    get(key: string): Promise<IdempotencyRecord | undefined>;
+    set(record: IdempotencyRecord): Promise<void>;
+}
+
 export interface Clock {
     now(): Date;
 }

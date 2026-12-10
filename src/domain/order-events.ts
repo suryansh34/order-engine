@@ -14,12 +14,14 @@ export interface OrderCreatedEvent {
     customerId: string
     total: Money;
     occurredAt: Date;
+    eventId: string;
 }
 
 export interface OrderConfirmedEvent {
     type: 'OrderConfirmed';
     orderId: string;
     occurredAt: Date;
+    eventId: string;
 }
 
 export interface OrderPaidEvent {
@@ -27,18 +29,21 @@ export interface OrderPaidEvent {
     orderId: string;
     amount: Money;
     occurredAt: Date;
+    eventId: string;
 }
 
 export interface OrderFulfilledEvent {
     type: 'OrderFulfilled';
     orderId: string;
     occurredAt: Date;
+    eventId: string;
 }
 
 export interface OrderShippedEvent {
     type: 'OrderShipped';
     orderId: string;
     occurredAt: Date;
+    eventId: string;
 }
 
 export interface OrderCancelledEvent {
@@ -46,6 +51,7 @@ export interface OrderCancelledEvent {
     orderId: string;
     previousStatus: OrderStatus;
     occurredAt: Date;
+    eventId: string;
 }
 
 export type OrderDomainEvent = 

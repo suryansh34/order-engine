@@ -170,8 +170,8 @@ describe('OrderEngine HTTP API', () => {
       }),
     });
     expect(okRes.status).toBe(201);
-
-    const badTransitionRes = await fetch(`${baseUrl}/orders/ord-1/ship`, { method: 'POST' });
+    const created = (await okRes.json()) as OrderDto;
+    const badTransitionRes = await fetch(`${baseUrl}/orders/${created.id}/ship`, { method: 'POST' });
     expect(badTransitionRes.status).toBe(409);
   });
 

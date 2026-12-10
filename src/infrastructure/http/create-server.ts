@@ -17,21 +17,36 @@ import { Money } from '../../domain/money.js';
 import type { OrderItemInput } from '../../domain/order-item.js';
 import { HttpValidationError, mapErrorToHttp } from './error-handler.js';
 import { toOrderDto } from './order-mapper.js';
+import { createHash } from 'node:crypto';
+import type { IdempotencyStore } from '../../application/ports.js';
 
-export function createOrderServer(orderService: OrderService): Server {
+
+function getIdempotencyKey(req: IncomingMessage): string | undefined {
+  const raw = req.headers['idempotency-key'];
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    return raw.trim();
+  }
+  return undefined;
+}
+
+function hashRequest(method: string, path: string, rawBody: string): string {
+  return createHash('sha256').update(`${method}:${path}:${rawBody}`).digest('hex');
+}
+export function createOrderServer(orderService: OrderService, idempotencyStore?: IdempotencyStore): Server {
     return createServer((req,res)=>{
-        void handleRequest(orderService,req, res);
+        void handleRequest(orderService,idempotencyStore,req, res);
     });
 }
 
 async function handleRequest (
     orderService: OrderService,
+    idempotencyStore: IdempotencyStore | undefined,
     req: IncomingMessage,
     res: ServerResponse,
 ): Promise<void> {
     try{
         const method = req.method ?? 'GET';
-        const url = new URL(req.url ?? '/', 'http:localhost');
+        const url = new URL(req.url ?? '/', 'http://localhost');
         const path = url.pathname;
 
         if(method === 'GET' && path === '/health') {
@@ -39,13 +54,42 @@ async function handleRequest (
             return;
         }
 
-        if(method === 'POST' && path === '/orders') {
-            const body = await readJsonBody(req);
-            const input = parsePlaceOrderBody(body);
-            const order = await orderService.placeOrder(input);
-            sendJson(res, 201, toOrderDto(order));
-            return;
-        }
+        if (method === 'POST' && path === '/orders') {
+  const { raw, parsed } = await readJsonBody(req);
+  const idempotencyKey = getIdempotencyKey(req);
+  const requestHash = hashRequest(method, path, raw);
+
+  if (idempotencyStore && idempotencyKey) {
+    const existing = await idempotencyStore.get(idempotencyKey);
+    if (existing) {
+      if (existing.requestHash !== requestHash) {
+        sendJson(res, 409, {
+          error: 'IdempotencyConflict',
+          message: 'Idempotency-Key reused with different request',
+        });
+        return;
+      }
+      sendJson(res, existing.statusCode, existing.body);
+      return;
+    }
+  }
+
+  const input = parsePlaceOrderBody(parsed);
+  const order = await orderService.placeOrder(input);
+  const dto = toOrderDto(order);
+
+  if (idempotencyStore && idempotencyKey) {
+    await idempotencyStore.set({
+      key: idempotencyKey,
+      requestHash,
+      statusCode: 201,
+      body: dto,
+    });
+  }
+
+  sendJson(res, 201, dto);
+  return;
+}
 
         const orderMatch = /^\/orders\/([^/]+)$/.exec(path);
         if(method === 'GET' && orderMatch?.[1]) {
@@ -64,7 +108,7 @@ async function handleRequest (
             return;
         }
 
-        sendJson(res, 400, {
+        sendJson(res, 404, {
             error: 'NotFound',
             message: `Route ${method} ${path} not found`,            
         });
@@ -89,7 +133,7 @@ function runOrderAction(orderService: OrderService, orderId: string, action: str
     }
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readJsonBody(req: IncomingMessage): Promise<{raw: string, parsed: unknown}> {
     const chunks: Buffer[] = [];
     for await (const chunk of req) {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
@@ -98,12 +142,12 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
     if(raw.length === 0){
         throw new HttpValidationError('Request body must not be empty');
     }
-    return JSON.parse(raw) as unknown;
+    return {raw, parsed: JSON.parse(raw) as unknown};
 }
 
 function parsePlaceOrderBody(body: unknown): PlaceOrderInput {
     if(typeof body !== 'object' || body === null) {
-        throw new HttpValidationError('Request must not be a JSOn Object');
+        throw new HttpValidationError('Request must not be a Json Object');
     }
 
     const record = body as Record<string, unknown>;
@@ -159,4 +203,5 @@ function parsePlaceOrderBody(body: unknown): PlaceOrderInput {
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
     res.writeHead(statusCode, { 'Content-Type' : 'application/json'});
     res.end(JSON.stringify(payload));
+
 }

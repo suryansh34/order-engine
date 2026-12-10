@@ -5,6 +5,7 @@ import { OrderItem } from './order-item.js'
 import { OrderStatus } from './order-status.js'
 // import { InvalidatedProjectKind } from 'typescript'
 import { canTransition, InvalidOrderTransitionError } from './order-transitions.js';
+import { randomUUID } from 'node:crypto';
 
 export interface CreateOrderInput {
     id: string,
@@ -80,6 +81,7 @@ static create(input: CreateOrderInput): Order {
       customerId: order.customerId,
       total: order.total(),
       occurredAt: timestamp,
+      eventId: randomUUID(),
     });
     return order;
     
@@ -116,6 +118,7 @@ static create(input: CreateOrderInput): Order {
       type: 'OrderConfirmed',
       orderId: this.id,
       occurredAt: this._updatedAt,
+      eventId: randomUUID(),
     });
   }
 
@@ -126,6 +129,7 @@ static create(input: CreateOrderInput): Order {
       orderId: this.id,
       amount: this.total(),
       occurredAt: this._updatedAt,
+      eventId: randomUUID(),
     });
   }
 
@@ -135,6 +139,7 @@ static create(input: CreateOrderInput): Order {
       type: 'OrderFulfilled',
       orderId: this.id,
       occurredAt: this._updatedAt,
+      eventId: randomUUID(),
     });
   }
 
@@ -144,6 +149,7 @@ static create(input: CreateOrderInput): Order {
       type: 'OrderShipped',
       orderId: this.id,
       occurredAt: this._updatedAt,
+      eventId: randomUUID(),
     });
   }
 
@@ -155,6 +161,7 @@ static create(input: CreateOrderInput): Order {
       orderId: this.id,
       previousStatus,
       occurredAt: this._updatedAt,
+      eventId: randomUUID(),
     });
   }
         
