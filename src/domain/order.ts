@@ -14,6 +14,15 @@ export interface CreateOrderInput {
     now?: Date;
 }
 
+export interface RehydrateOrderInput {
+    id: string;
+    customerId: string;
+    items: readonly OrderItem[];
+    status: OrderStatus;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
 export class Order {
     readonly id: string;
     readonly customerId: string;
@@ -87,6 +96,18 @@ static create(input: CreateOrderInput): Order {
     
     
 }
+    //builds an Order without recording a duplicate OrderCreated event
+    static rehydrate(input: RehydrateOrderInput): Order {
+        return new Order(
+            input.id,
+            input.customerId,
+            [...input.items],
+            input.status,
+            input.createdAt,
+            input.updatedAt,
+        );
+    }
+
     get status(): OrderStatus {
         return this._status;
     }

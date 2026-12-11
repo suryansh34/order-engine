@@ -11,12 +11,18 @@ import { createOrderServer } from "./infrastructure/http/create-server.js";
 // Wire InMemoryEventBus into OrderService and subscribe to events:
 import { InMemoryEventBus } from "./infrastructure/in-memory/in-memory-event-bus.js";
 import { InMemoryInventoryService } from "./infrastructure/in-memory/in-memory-inventory-service.js";
-import { InMemoryOrderRepository } from "./infrastructure/in-memory/in-memory-order-repository.js";
+// import { InMemoryOrderRepository } from "./infrastructure/in-memory/in-memory-order-repository.js";
 import { InMemoryPaymentGateway } from "./infrastructure/in-memory/in-memory-payment-gateway.js";
-import { InMemoryIdempotencyStore } from "./infrastructure/in-memory/in-memory-idempotency-store.js";
+// import { InMemoryIdempotencyStore } from "./infrastructure/in-memory/in-memory-idempotency-store.js";
+import { DatabaseSync } from "node:sqlite";
+import { SqliteIdempotencyStore } from "./infrastructure/sqlite/sqlite-idempotency-store.js";
+import { SqliteOrderRepository } from "./infrastructure/sqlite/sqlite-order-repository.js";
 
-const idempotencyStore = new InMemoryIdempotencyStore();
-const orders = new InMemoryOrderRepository();
+const db = new DatabaseSync(process.env.DB_PATH ?? 'order-engine.db');
+const orders = new SqliteOrderRepository(db);
+const idempotencyStore = new SqliteIdempotencyStore(db);
+// const idempotencyStore = new InMemoryIdempotencyStore();
+// const orders = new InMemoryOrderRepository();
 const inventory = new InMemoryInventoryService();
 const payments = new InMemoryPaymentGateway();
 const eventBus = new InMemoryEventBus();
