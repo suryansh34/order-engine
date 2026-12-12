@@ -1,8 +1,21 @@
+import type { OrderStatus } from '../domain/order-status.js'
 import type { Money } from "../domain/money.js";
 import type { OrderDomainEvent } from "../domain/order-events.js";
 import type { OrderItem } from "../domain/order-item.js";
 import type { Order } from "../domain/order.js";
 
+export interface OrderListFilter {
+    customerId?: string;
+    status?: OrderStatus;
+    limit?: number;
+    offset?: number;
+}
+
+export interface OrderRepository {
+    save(order: Order): Promise<void>;
+    findById(id: string): Promise<Order | undefined>;
+    findAll(filter?: OrderListFilter): Promise<Order[]>;
+}
 export interface OrderRepository {
     save(order: Order): Promise<void>;
     findById(id: string): Promise<Order | undefined>;

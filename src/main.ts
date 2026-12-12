@@ -10,7 +10,7 @@ import { OrderService } from "./application/order-service.js";
 import { createOrderServer } from "./infrastructure/http/create-server.js";
 // Wire InMemoryEventBus into OrderService and subscribe to events:
 import { InMemoryEventBus } from "./infrastructure/in-memory/in-memory-event-bus.js";
-import { InMemoryInventoryService } from "./infrastructure/in-memory/in-memory-inventory-service.js";
+import { SqliteInventoryService } from './infrastructure/sqlite/sqlite-inventory-service.js';
 // import { InMemoryOrderRepository } from "./infrastructure/in-memory/in-memory-order-repository.js";
 import { InMemoryPaymentGateway } from "./infrastructure/in-memory/in-memory-payment-gateway.js";
 // import { InMemoryIdempotencyStore } from "./infrastructure/in-memory/in-memory-idempotency-store.js";
@@ -23,7 +23,7 @@ const orders = new SqliteOrderRepository(db);
 const idempotencyStore = new SqliteIdempotencyStore(db);
 // const idempotencyStore = new InMemoryIdempotencyStore();
 // const orders = new InMemoryOrderRepository();
-const inventory = new InMemoryInventoryService();
+const inventory = new SqliteInventoryService(db);
 const payments = new InMemoryPaymentGateway();
 const eventBus = new InMemoryEventBus();
 
@@ -47,8 +47,11 @@ eventBus.subscribe('OrderShipped', (e) => {
 });
 
 // seed sample stock for local testing
-inventory.seedStock('SKU-1', 10);
-inventory.seedStock('SKU-2', 25);
+// inventory.seedStock('SKU-1', 10);
+// inventory.seedStock('SKU-2', 25);
+
+inventory.seedIfMissing('SKU-1', 10);
+inventory.seedIfMissing('SKU-2', 25);
 
 const orderService = new OrderService({
     orders,

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { OrderRepository } from '../../application/ports.js';
+import type { OrderListFilter , OrderRepository } from '../../application/ports.js';
 import { Money } from '../../domain/money.js';
 import { OrderItem } from '../../domain/order-item.js';
 import type { OrderStatus } from '../../domain/order-status.js';
@@ -120,6 +120,8 @@ export class SqliteOrderRepository implements OrderRepository {
       }),
     );
 
+    
+
     return Promise.resolve(
       Order.rehydrate({
         id: orderRow.id,
@@ -130,5 +132,62 @@ export class SqliteOrderRepository implements OrderRepository {
         updatedAt: new Date(orderRow.updated_at),
       }),
     );
+  }
+
+  findAll(filter: OrderListFilter = {}): Promise<Order[]> {
+    const conditions: string[] = [];
+    const params: (string | number)[] = [];
+
+    if (filter.customerId !== undefined) {
+      conditions.push('customer_id = ?');
+      params.push(filter.customerId);
+    }
+    if (filter.status !== undefined) {
+      conditions.push('status = ?');
+      params.push(filter.status);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const limit = filter.limit ?? 50;
+    const offset = filter.offset ?? 0;
+
+    const orderRows = this.db
+      .prepare(
+        `SELECT id, customer_id, status, created_at, updated_at
+         FROM orders
+         ${whereClause}
+         ORDER BY created_at DESC
+         LIMIT ? OFFSET ?`,
+      )
+      .all(...params, limit, offset) as unknown as OrderRow[];
+
+    const itemStmt = this.db.prepare(
+      `SELECT sku, name, quantity, unit_price_amount, unit_price_currency
+       FROM order_items
+       WHERE order_id = ?
+       ORDER BY id ASC`,
+    );
+
+    const orders = orderRows.map((orderRow) => {
+      const itemRows = itemStmt.all(orderRow.id) as unknown as OrderItemRow[];
+      const items = itemRows.map((row) =>
+        OrderItem.create({
+          sku: row.sku,
+          name: row.name,
+          quantity: row.quantity,
+          unitPrice: Money.of(row.unit_price_amount, row.unit_price_currency),
+        }),
+      );
+      return Order.rehydrate({
+        id: orderRow.id,
+        customerId: orderRow.customer_id,
+        items,
+        status: orderRow.status,
+        createdAt: new Date(orderRow.created_at),
+        updatedAt: new Date(orderRow.updated_at),
+      });
+    });
+
+    return Promise.resolve(orders);
   }
 }

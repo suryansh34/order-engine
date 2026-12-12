@@ -198,4 +198,49 @@ describe('OrderEngine HTTP API', () => {
     const payRes = await fetch(`${baseUrl}/orders/ord-1/pay`, { method: 'POST' });
     expect(payRes.status).toBe(402);
   });
+
+  it('lists, filters, and paginates orders on GET /orders', async () => {
+    const { baseUrl } = await startTestServer();
+
+    await fetch(`${baseUrl}/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerId: 'cust-1',
+        items: [
+          {
+            sku: 'SKU-1',
+            name: 'Keyboard',
+            quantity: 1,
+            unitPrice: { amount: 5000, currency: 'USD' },
+          },
+        ],
+      }),
+    });
+    await fetch(`${baseUrl}/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerId: 'cust-2',
+        items: [
+          {
+            sku: 'SKU-1',
+            name: 'Keyboard',
+            quantity: 1,
+            unitPrice: { amount: 5000, currency: 'USD' },
+          },
+        ],
+      }),
+    });
+    await fetch(`${baseUrl}/orders/ord-1/pay`, { method: 'POST' });
+
+    const paidRes = await fetch(`${baseUrl}/orders?customerId=cust-1&status=PAID`);
+    expect(paidRes.status).toBe(200);
+    const paidBody = (await paidRes.json()) as { orders: OrderDto[]; count: number };
+    expect(paidBody.count).toBe(1);
+    expect(paidBody.orders[0]?.id).toBe('ord-1');
+
+    const badStatusRes = await fetch(`${baseUrl}/orders?status=BOGUS`);
+    expect(badStatusRes.status).toBe(400);
+  });
 });

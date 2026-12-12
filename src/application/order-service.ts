@@ -3,6 +3,7 @@ import { OrderStatus } from "../domain/order-status.js";
 import { InvalidOrderTransitionError, canTransition } from "../domain/order-transitions.js";
 import { Order } from "../domain/order.js";
 import { OrderNotFoundError } from "./error.js";
+import type { OrderListFilter } from "./ports.js";
 
 
 import type {
@@ -111,6 +112,10 @@ export class OrderService {
 
     async getOrder(orderId: string): Promise<Order> {
         return this.requireOrder(orderId);
+    }
+
+    async listOrders(filter?: OrderListFilter): Promise<Order[]> {
+    return this.deps.orders.findAll(filter);
     }
 
 

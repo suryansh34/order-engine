@@ -65,3 +65,6 @@ export {
   type OrderDto,
   type OrderItemDto,
 } from './infrastructure/http/order-mapper.js';
+
+export type { OrderListFilter } from './application/ports.js';
+export { SqliteInventoryService } from './infrastructure/sqlite/sqlite-inventory-service.js';

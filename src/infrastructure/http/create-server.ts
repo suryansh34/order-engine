@@ -7,7 +7,8 @@ POST pay, fulfill, ship, cancel -> 200
 
 !parsePlaceOrderBody validates the raw JSON payload before it ever touches your domain layer, throwing HttpValidationError (400) for bad input.
  */
-
+import type { IdempotencyStore, OrderListFilter } from '../../application/ports.js';
+import {OrderStatus } from '../../domain/order-status.js'
 import { createServer, ServerResponse, type IncomingMessage, type Server} from 'node:http';
 import type {
     OrderService,
@@ -18,7 +19,6 @@ import type { OrderItemInput } from '../../domain/order-item.js';
 import { HttpValidationError, mapErrorToHttp } from './error-handler.js';
 import { toOrderDto } from './order-mapper.js';
 import { createHash } from 'node:crypto';
-import type { IdempotencyStore } from '../../application/ports.js';
 
 
 function getIdempotencyKey(req: IncomingMessage): string | undefined {
@@ -53,6 +53,16 @@ async function handleRequest (
             sendJson(res, 200, {status: 'ok'});
             return;
         }
+        
+        if (method === 'GET' && path === '/orders') {
+  const filter = parseListOrdersQuery(url.searchParams);
+  const orders = await orderService.listOrders(filter);
+  sendJson(res, 200, {
+    orders: orders.map(toOrderDto),
+    count: orders.length,
+  });
+  return;
+}
 
         if (method === 'POST' && path === '/orders') {
   const { raw, parsed } = await readJsonBody(req);
@@ -204,4 +214,42 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown): vo
     res.writeHead(statusCode, { 'Content-Type' : 'application/json'});
     res.end(JSON.stringify(payload));
 
+}
+
+function parseListOrdersQuery(searchParams: URLSearchParams): OrderListFilter {
+  const filter: OrderListFilter = {};
+
+  const customerId = searchParams.get('customerId')?.trim();
+  if (customerId) {
+    filter.customerId = customerId;
+  }
+
+  const status = searchParams.get('status')?.trim();
+  if (status) {
+    const validStatuses = Object.values(OrderStatus) as string[];
+    if (!validStatuses.includes(status)) {
+      throw new HttpValidationError(`Invalid status filter: ${status}`);
+    }
+    filter.status = status as OrderStatus;
+  }
+
+  const limitRaw = searchParams.get('limit');
+  if (limitRaw !== null) {
+    const limit = Number(limitRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new HttpValidationError('limit must be an integer between 1 and 100');
+    }
+    filter.limit = limit;
+  }
+
+  const offsetRaw = searchParams.get('offset');
+  if (offsetRaw !== null) {
+    const offset = Number(offsetRaw);
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new HttpValidationError('offset must be a non-negative integer');
+    }
+    filter.offset = offset;
+  }
+
+  return filter;
 }
