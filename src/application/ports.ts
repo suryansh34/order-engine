@@ -1,6 +1,6 @@
 import type { OrderStatus } from '../domain/order-status.js'
 import type { Money } from "../domain/money.js";
-import type { OrderDomainEvent } from "../domain/order-events.js";
+import type { OrderDomainEvent, OrderEventType } from "../domain/order-events.js";
 import type { OrderItem } from "../domain/order-item.js";
 import type { Order } from "../domain/order.js";
 
@@ -54,4 +54,17 @@ export interface IdempotencyStore {
 
 export interface Clock {
     now(): Date;
+}
+
+export interface StoredDomainEvent  {
+    eventId: string;
+    orderId: string;
+    type: OrderEventType;
+    payload: unknown;
+    occurredAt: string;
+}
+
+export interface EventAuditStore {
+    record(event: OrderDomainEvent): Promise<void>;
+    findByOrderId(orderId: string): Promise<StoredDomainEvent[]>;
 }

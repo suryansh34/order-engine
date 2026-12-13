@@ -68,3 +68,7 @@ export {
 
 export type { OrderListFilter } from './application/ports.js';
 export { SqliteInventoryService } from './infrastructure/sqlite/sqlite-inventory-service.js';
+
+// exports and tests
+export type { EventAuditStore, StoredDomainEvent } from './application/ports.js'
+export { SqliteEventAuditStore } from'./infrastructure/sqlite/sqlite-event-audit-store.js';

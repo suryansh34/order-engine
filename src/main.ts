@@ -17,6 +17,7 @@ import { InMemoryPaymentGateway } from "./infrastructure/in-memory/in-memory-pay
 import { DatabaseSync } from "node:sqlite";
 import { SqliteIdempotencyStore } from "./infrastructure/sqlite/sqlite-idempotency-store.js";
 import { SqliteOrderRepository } from "./infrastructure/sqlite/sqlite-order-repository.js";
+import { SqliteEventAuditStore } from "./infrastructure/sqlite/sqlite-event-audit-store.js";
 
 const db = new DatabaseSync(process.env.DB_PATH ?? 'order-engine.db');
 const orders = new SqliteOrderRepository(db);
@@ -26,24 +27,31 @@ const idempotencyStore = new SqliteIdempotencyStore(db);
 const inventory = new SqliteInventoryService(db);
 const payments = new InMemoryPaymentGateway();
 const eventBus = new InMemoryEventBus();
+const eventAudit = new SqliteEventAuditStore(db);
 
-eventBus.subscribe('OrderCreated', (e)=>{
-    console.log(`[Event] OrderCreated: ${e.orderId} (${e.total.amount} ${e.total.currency})`)
+eventBus.subscribe('OrderCreated', async (e)=> {
+    console.log(`[Event] OrderCreated: ${e.orderId} (${e.total.amount} ${e.total.currency})`);
+    await eventAudit.record(e);
 });
-eventBus.subscribe('OrderPaid', (e) => {
+eventBus.subscribe('OrderPaid', async (e) => {
     console.log(`[Event] OrderPaid: ${e.orderId}`);
+    await eventAudit.record(e);
 });
-eventBus.subscribe('OrderCancelled', (e) => {
+eventBus.subscribe('OrderCancelled',  async (e) => {
     console.log(`[Event] OrderCancelled: ${e.orderId}`);
+    await eventAudit.record(e);
 });
-eventBus.subscribe('OrderConfirmed', (e) => {
+eventBus.subscribe('OrderConfirmed',  async (e) => {
   console.log(`[Event] OrderConfirmed: ${e.orderId}`);
+  await eventAudit.record(e);
 });
-eventBus.subscribe('OrderFulfilled', (e) => {
+eventBus.subscribe('OrderFulfilled',  async (e) => {
   console.log(`[Event] OrderFulfilled: ${e.orderId}`);
+  await eventAudit.record(e);
 });
-eventBus.subscribe('OrderShipped', (e) => {
+eventBus.subscribe('OrderShipped',  async (e) => {
   console.log(`[Event] OrderShipped: ${e.orderId}`);
+  await eventAudit.record(e);
 });
 
 // seed sample stock for local testing
@@ -60,6 +68,7 @@ const orderService = new OrderService({
     eventBus,
     idGenerator: { nextId: () => randomUUID() },
     clock: {now: () => new Date() },
+    eventAudit
 });
 
 const port = Number(process.env.PORT ?? 3000);
@@ -68,3 +77,16 @@ const server = createOrderServer(orderService, idempotencyStore);
 server.listen(port, () => {
     console.log(`OrderEngine HTTP server listening on http://localhost:${port}`);
 });
+
+// adding graceful shutdown 
+
+function shutdown(signal: string): void {
+    console.log(`\nReceived ${signal}, shutting down gracefully...`);
+    server.close(()=> {
+        db.close();
+        process.exit(0);
+    });
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

@@ -8,10 +8,13 @@ import type { OrderListFilter } from "./ports.js";
 
 import type {
     Clock,
+    EventAuditStore,
     IdGenerator,
     InventoryService,
+    // OrderListFilter,
     OrderRepository,
     PaymentGateway,
+    StoredDomainEvent,
     EventBus
 } from './ports.js'
 
@@ -33,6 +36,7 @@ export interface OrderServiceDeps {
     inventory: InventoryService;
     payments: PaymentGateway;
     eventBus: EventBus;
+    eventAudit?: EventAuditStore,
     idGenerator: IdGenerator;
     clock: Clock;
 }
@@ -112,6 +116,14 @@ export class OrderService {
 
     async getOrder(orderId: string): Promise<Order> {
         return this.requireOrder(orderId);
+    }
+
+    async getOrderEvent(orderId: string): Promise<StoredDomainEvent[]> {
+        await this.requireOrder(orderId);
+        if(!this.deps.eventAudit) {
+            return [];
+        }
+        return this.deps.eventAudit.findByOrderId(orderId);
     }
 
     async listOrders(filter?: OrderListFilter): Promise<Order[]> {
