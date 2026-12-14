@@ -15,7 +15,8 @@ import type {
     OrderRepository,
     PaymentGateway,
     StoredDomainEvent,
-    EventBus
+    EventBus,
+    InventoryStockItem
 } from './ports.js'
 
 // export interface OrderServiceDeps {
@@ -63,6 +64,7 @@ export class OrderService {
         }
         await this.deps.eventBus.publish(order.pullDomainEvents())
         return order;
+
     }
 
     async payOrder(orderId: string): Promise<Order> {
@@ -129,6 +131,11 @@ export class OrderService {
     async listOrders(filter?: OrderListFilter): Promise<Order[]> {
     return this.deps.orders.findAll(filter);
     }
+
+    // list Inventory
+    async listInventory(): Promise<InventoryStockItem[]> {
+            return this.deps.inventory.listStock();
+        }
 
 
     private async requireOrder(orderId: string): Promise<Order> {

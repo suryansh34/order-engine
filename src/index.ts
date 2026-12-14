@@ -3,7 +3,7 @@ export {OrderItem, type OrderItemInput } from './domain/order-item.js'
 export {OrderStatus} from './domain/order-status.js'; 
 export { InvalidOrderTransitionError, canTransition } from './domain/order-transitions.js'
 export {Order,type CreateOrderInput, type RehydrateOrderInput } from './domain/order.js'
-export type {IdempotencyRecord, IdempotencyStore} from './application/ports.js'
+export type {IdempotencyRecord, IdempotencyStore, InventoryStockItem} from './application/ports.js'
 export { InMemoryIdempotencyStore } from './infrastructure/in-memory/in-memory-idempotency-store.js'
 export { SqliteOrderRepository } from './infrastructure/sqlite/sqlite-order-repository.js';
 export { SqliteIdempotencyStore } from './infrastructure/sqlite/sqlite-idempotency-store.js';
@@ -72,3 +72,6 @@ export { SqliteInventoryService } from './infrastructure/sqlite/sqlite-inventory
 // exports and tests
 export type { EventAuditStore, StoredDomainEvent } from './application/ports.js'
 export { SqliteEventAuditStore } from'./infrastructure/sqlite/sqlite-event-audit-store.js';
+
+// loadConfig and AppConfig
+export { loadConfig, type AppConfig } from './config.js';

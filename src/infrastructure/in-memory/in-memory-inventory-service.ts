@@ -1,5 +1,5 @@
 import { InsufficientStockError } from "../../application/error.js";
-import type { InventoryService } from "../../application/ports.js";
+import type { InventoryService, InventoryStockItem } from "../../application/ports.js";
 import type { OrderItem } from "../../domain/order-item.js";
 
 export class InMemoryInventoryService implements InventoryService {
@@ -15,6 +15,14 @@ export class InMemoryInventoryService implements InventoryService {
 
     getStock(sku: string): number {
         return this.stock.get(sku) ?? 0;
+    }
+
+    // listStock()
+    listStock(): Promise<InventoryStockItem[]> {
+        const items = Array.from(this.stock.entries())
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([sku, available]) => ({ sku, available}));
+        return Promise.resolve(items);
     }
 
     reserve(orderId: string, items: readonly OrderItem[]): Promise<void> {

@@ -28,12 +28,21 @@ function getIdempotencyKey(req: IncomingMessage): string | undefined {
 function hashRequest(method: string, path: string, rawBody: string): string {
   return createHash('sha256').update(`${method}:${path}:${rawBody}`).digest('hex');
 }
+
+// CreateOrderServerOptions adding GET /inventory, corsOrigin and healthCheck.
+
+export interface CreateOrderServerOptions {
+  corsOrigin?: string | undefined;
+  healthCheck?: (()=> boolean) | undefined;
+}
+
 export function createOrderServer(
   orderService: OrderService,
   idempotencyStore?: IdempotencyStore,
+  options?: CreateOrderServerOptions
 ): Server {
   return createServer((req, res) => {
-    void handleRequest(orderService, idempotencyStore, req, res);
+    void handleRequest(orderService, idempotencyStore, req, res, options);
   });
 }
 
@@ -42,14 +51,44 @@ async function handleRequest(
   idempotencyStore: IdempotencyStore | undefined,
   req: IncomingMessage,
   res: ServerResponse,
+  options?: CreateOrderServerOptions
 ): Promise<void> {
   try {
     const method = req.method ?? 'GET';
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
 
+    res.setHeader('Access-Control-Allow-Origin', options?.corsOrigin ?? '*');
+    res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Idempotency-Key');
+
+    if(method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
     if (method === 'GET' && path === '/health') {
-      sendJson(res, 200, { status: 'ok' });
+      if(options?.healthCheck) {
+        try {
+          const healthy = options.healthCheck();
+          if(!healthy) {
+            sendJson(res, 503, { status: 'error', db: 'down' });
+            return;
+          }
+        } catch {
+          sendJson(res, 503, { status: 'error', db: 'down' });
+          return;          
+        }
+      }
+
+      sendJson(res, 200, options?.healthCheck ? { status: 'ok' , db: 'up' } : { status: 'ok'});
+      return;
+    }
+
+    if(method === 'GET' && path === '/inventory') {
+      const items = await orderService.listInventory();
+      sendJson(res, 200, { items, count: items.length });
       return;
     }
 

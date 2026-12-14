@@ -4,7 +4,9 @@
  Wires OrderService + in-memory adapters + crypto.randomUUID() + new Date(),
  seeds sample stock and start the server ( npm run dev)
  */
-
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { loadConfig } from "./config.js";
 import { randomUUID } from "node:crypto";
 import { OrderService } from "./application/order-service.js";
 import { createOrderServer } from "./infrastructure/http/create-server.js";
@@ -19,7 +21,13 @@ import { SqliteIdempotencyStore } from "./infrastructure/sqlite/sqlite-idempoten
 import { SqliteOrderRepository } from "./infrastructure/sqlite/sqlite-order-repository.js";
 import { SqliteEventAuditStore } from "./infrastructure/sqlite/sqlite-event-audit-store.js";
 
-const db = new DatabaseSync(process.env.DB_PATH ?? 'order-engine.db');
+// const db = new DatabaseSync(process.env.DB_PATH ?? 'order-engine.db');
+const config = loadConfig();
+if(config.dbPath !== ':memory:'){
+    mkdirSync(dirname(config.dbPath), { recursive: true });
+}
+const db = new DatabaseSync(config.dbPath);
+
 const orders = new SqliteOrderRepository(db);
 const idempotencyStore = new SqliteIdempotencyStore(db);
 // const idempotencyStore = new InMemoryIdempotencyStore();
@@ -71,11 +79,17 @@ const orderService = new OrderService({
     eventAudit
 });
 
-const port = Number(process.env.PORT ?? 3000);
-const server = createOrderServer(orderService, idempotencyStore);
+// const port = Number(process.env.PORT ?? 3000);
+const server = createOrderServer(orderService, idempotencyStore , {
+    corsOrigin: config.corsOrigin,
+    healthCheck: () => {
+        db.prepare('SELECT 1').get();
+        return true;
+    },
+});
 
-server.listen(port, () => {
-    console.log(`OrderEngine HTTP server listening on http://localhost:${port}`);
+server.listen(config.port, () => {
+    console.log(`OrderEngine HTTP server listening on http://localhost:${config.port}`);
 });
 
 // adding graceful shutdown 

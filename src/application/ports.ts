@@ -21,9 +21,15 @@ export interface OrderRepository {
     findById(id: string): Promise<Order | undefined>;
 }
 
+export interface InventoryStockItem {
+    sku: string;
+    available: number;
+}
 export interface InventoryService {
     reserve(orderId: string, items: readonly OrderItem[]): Promise<void>;
     release(orderId: string, items: readonly OrderItem[]): Promise<void>;
+    // listStock()
+    listStock(): Promise<InventoryStockItem[]>
 }
 
 export interface PaymentGateway {

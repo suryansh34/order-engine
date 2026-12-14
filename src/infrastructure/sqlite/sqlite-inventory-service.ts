@@ -1,11 +1,16 @@
 import type { DatabaseSync } from "node:sqlite";
 import { InsufficientStockError } from "../../application/error.js";
-import type { InventoryService } from "../../application/ports.js";
+import type { InventoryService, InventoryStockItem } from "../../application/ports.js";
 import type { OrderItem } from "../../domain/order-item.js";
 
 interface ReservationRow {
     sku: string;
     quantity: number;
+}
+
+interface InventoryRow {
+    sku: string;
+    available: number;
 }
 
 export class SqliteInventoryService implements InventoryService {
@@ -56,6 +61,18 @@ export class SqliteInventoryService implements InventoryService {
             .prepare(`SELECT available FROM inventory_stock WHERE sku = ?`)
             .get(sku) as { available: number } | undefined;
         return row?.available ?? 0;
+    }
+
+    listStock(): Promise<InventoryStockItem[]> {
+        const rows = this.db
+            .prepare('SELECT sku, available FROM inventory ORDER BY sku ASC')
+            .all() as unknown as InventoryRow[];
+        return Promise.resolve(
+            rows.map((row) => ({
+                sku: row.sku,
+                available: row.available,
+            })),
+        );
     }
 
     reserve(orderId: string, items: readonly OrderItem[]): Promise<void> {
