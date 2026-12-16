@@ -65,7 +65,7 @@ export class SqliteInventoryService implements InventoryService {
 
     listStock(): Promise<InventoryStockItem[]> {
         const rows = this.db
-            .prepare('SELECT sku, available FROM inventory ORDER BY sku ASC')
+            .prepare('SELECT sku, available FROM inventory_stock ORDER BY sku ASC')
             .all() as unknown as InventoryRow[];
         return Promise.resolve(
             rows.map((row) => ({

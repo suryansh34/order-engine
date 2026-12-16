@@ -1,0 +1,58 @@
+import type {
+    ApiErrorBody,
+    HealthResponse,
+    InventoryResponse
+} from '../types/order';
+
+export const API_BASE_URL = 
+    (import.meta.env.VITE_API_URL as string | undefined)?.trim() || 'http://localhost:3000';
+
+export class ApiError extends Error {
+    readonly statusCode: number;
+    readonly errorCode: string;
+
+    constructor(statusCode: number, errorCode: string, message: string) {
+        super(message);
+        this.name ='ApiError';
+        this.statusCode = statusCode;
+        this.errorCode = errorCode;
+    }
+}
+
+export async function apiRequest<T> (
+    path: string,
+    init?: RequestInit,
+): Promise<T> {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
+        headers: {
+            'Content-Type': 'application/json',
+            ...init?.headers,
+        },
+    });
+
+    if(!response.ok) {
+        let errorCode = 'HttpError';
+        let message = `Request failed with status ${response.status}`;
+
+        try {
+            const body = (await response.json()) as Partial<ApiErrorBody>;
+            if(body.error) errorCode = body.error;
+            if(body.message) message = body.message;
+        } catch {
+            // ignore non-JOSN error body
+        }
+
+        throw new ApiError(response.status, errorCode, message);
+    }
+
+    return (await response.json()) as T;
+}
+
+export function getHealth(): Promise<HealthResponse> {
+    return apiRequest<HealthResponse>('/health');
+}
+
+export function getInventory(): Promise<InventoryResponse> {
+    return apiRequest<InventoryResponse>('/inventory');
+}
