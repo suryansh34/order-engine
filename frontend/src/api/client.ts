@@ -5,7 +5,8 @@ import type {
     OrderDto,
     OrderStatus,
     OrdersListResponse,
-    CreateOrderRequest
+    OrderEventsResponse,
+    CreateOrderRequest,
 } from '../types/order';
 
 export const API_BASE_URL = 
@@ -103,4 +104,26 @@ export function listOrders(
 
   const qs = query.toString();
   return apiRequest<OrdersListResponse>(`/orders${qs ? `?${qs}` : ''}`);
+}
+
+export type OrderAction = 'pay' | 'fulfill' | 'ship' | 'cancel';
+
+export function getOrder(orderId: string): Promise<OrderDto> {
+  return apiRequest<OrderDto>(`/orders/${encodeURIComponent(orderId)}`);
+}
+
+export function getOrderEvents(orderId: string): Promise<OrderEventsResponse> {
+  return apiRequest<OrderEventsResponse>(
+    `/orders/${encodeURIComponent(orderId)}/events`,
+  );
+}
+
+export function runOrderAction(
+  orderId: string,
+  action: OrderAction,
+): Promise<OrderDto> {
+  return apiRequest<OrderDto>(
+    `/orders/${encodeURIComponent(orderId)}/${action}`,
+    { method: 'POST' },
+  );
 }

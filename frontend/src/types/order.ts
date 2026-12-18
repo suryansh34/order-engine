@@ -48,17 +48,17 @@ export interface OrdersListResponse {
     count: number;
 }
 
-export interface StoreDomainEvent {
+export interface StoredDomainEvent {
     eventId: string;
     orderId: string;
-    type: object;
+    type: string;
     payload: unknown;
-    occuredAt: string;
+    occurredAt: string;
 }
 
 export interface OrderEventsResponse {
     orderId: string;
-    events: StoreDomainEvent[];
+    events: StoredDomainEvent[];
     count: number;
 }
 

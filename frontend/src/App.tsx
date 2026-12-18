@@ -16,7 +16,9 @@ import {
   getHealth,
   getInventory,
   placeOrder,
+  type OrderAction
 } from './api/client';
+import { OrderDetailDrawer } from './components/OrderDetailDrawer';
 import { CartSidebar } from './components/CartSidebar';
 import { ProductCatalog } from './components/ProductCatalog';
 import { formatMoney } from './data/catalog';
@@ -40,6 +42,8 @@ export function App() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<OrderDto | null>(null);
   const [ordersRefreshSignal, setOrdersRefreshSignal] = useState(0);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+
 
 
   const loadInitialData = useCallback(async () => {
@@ -132,6 +136,15 @@ export function App() {
       setSubmitting(false);
     }
   };
+
+    const handleOrderUpdated = async (_updated: OrderDto, action: OrderAction) => {
+    setOrdersRefreshSignal((prev) => prev + 1);
+    if (action === 'cancel') {
+      const updatedInventory = await getInventory();
+      setInventory(updatedInventory.items);
+    }
+  };
+
 
   const isHealthy = health?.status === 'ok';
 
@@ -309,9 +322,16 @@ export function App() {
             </div>
           </div>
         ) : (
-          <OrdersDashboard refreshSignal={ordersRefreshSignal} />
+          <OrdersDashboard refreshSignal={ordersRefreshSignal} onSelectOrder={(order) => setSelectedOrderId(order.id)} />
         )}
       </main>
+        <OrderDetailDrawer
+        orderId={selectedOrderId}
+        onClose={() => setSelectedOrderId(null)}
+        onOrderUpdated={(updated, action) =>
+          void handleOrderUpdated(updated, action)
+        }
+      />
     </div>
   );
 }
