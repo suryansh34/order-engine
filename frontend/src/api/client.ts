@@ -1,7 +1,9 @@
 import type {
     ApiErrorBody,
     HealthResponse,
-    InventoryResponse
+    InventoryResponse,
+    OrderDto,
+    CreateOrderRequest
 } from '../types/order';
 
 export const API_BASE_URL = 
@@ -55,4 +57,17 @@ export function getHealth(): Promise<HealthResponse> {
 
 export function getInventory(): Promise<InventoryResponse> {
     return apiRequest<InventoryResponse>('/inventory');
+}
+
+// placeOrder() 
+
+export function placeOrder (
+    input: CreateOrderRequest,
+    idempotencyKey?: string,
+): Promise<OrderDto> {
+    return apiRequest<OrderDto>('/orders', {
+        method: 'POST',
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey }: undefined,
+        body: JSON.stringify(input),
+    });
 }

@@ -2,13 +2,29 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  CheckCircle2,
   ClipboardList,
   Package,
   RefreshCw,
   ShoppingBag,
+  X,
 } from 'lucide-react';
-import { API_BASE_URL, getHealth, getInventory } from './api/client';
-import type { HealthResponse, InventoryStockItem } from './types/order';
+import {
+  API_BASE_URL,
+  ApiError,
+  getHealth,
+  getInventory,
+  placeOrder,
+} from './api/client';
+import { CartSidebar } from './components/CartSidebar';
+import { ProductCatalog } from './components/ProductCatalog';
+import { formatMoney } from './data/catalog';
+import type {
+  HealthResponse,
+  InventoryStockItem,
+  OrderDto,
+  OrderItemDto,
+} from './types/order';
 
 type ActiveTab = 'storefront' | 'orders';
 
@@ -17,7 +33,11 @@ export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [inventory, setInventory] = useState<InventoryStockItem[]>([]);
+  const [cart, setCart] = useState<OrderItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [lastOrder, setLastOrder] = useState<OrderDto | null>(null);
 
   const loadInitialData = useCallback(async () => {
     setLoading(true);
@@ -43,6 +63,72 @@ export function App() {
     void loadInitialData();
   }, [loadInitialData]);
 
+  const handleAddToCart = (item: OrderItemDto) => {
+    setCheckoutError(null);
+    setCart((prev) => {
+      const existing = prev.find((c) => c.sku === item.sku);
+      if (existing) {
+        return prev.map((c) =>
+          c.sku === item.sku ? { ...c, quantity: c.quantity + 1 } : c,
+        );
+      }
+      return [...prev, item];
+    });
+  };
+
+  const handleUpdateQty = (
+    sku: string,
+    delta: number,
+    maxAvailable: number,
+  ) => {
+    setCheckoutError(null);
+    setCart((prev) =>
+      prev
+        .map((c) => {
+          if (c.sku !== sku) return c;
+          const nextQty = Math.min(c.quantity + delta, maxAvailable);
+          return { ...c, quantity: nextQty };
+        })
+        .filter((c) => c.quantity > 0),
+    );
+  };
+
+  const handleRemoveFromCart = (sku: string) => {
+    setCheckoutError(null);
+    setCart((prev) => prev.filter((c) => c.sku !== sku));
+  };
+
+  const handleClearCart = () => {
+    setCheckoutError(null);
+    setCart([]);
+  };
+
+  const handleCheckout = async (customerId: string, idempotencyKey: string) => {
+    setSubmitting(true);
+    setCheckoutError(null);
+    try {
+      const created = await placeOrder(
+        { customerId, items: cart },
+        idempotencyKey || undefined,
+      );
+      setLastOrder(created);
+      setCart([]);
+
+      const updatedInventory = await getInventory();
+      setInventory(updatedInventory.items);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setCheckoutError(`${err.errorCode} (${err.statusCode}): ${err.message}`);
+      } else {
+        setCheckoutError(
+          err instanceof Error ? err.message : 'Failed to place order',
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const isHealthy = health?.status === 'ok';
 
   return (
@@ -64,7 +150,6 @@ export function App() {
             </div>
           </div>
 
-          {/* Navigation Tabs */}
           <nav className="flex items-center gap-1 rounded-xl bg-slate-900/90 p-1 ring-1 ring-slate-800">
             <button
               type="button"
@@ -92,7 +177,6 @@ export function App() {
             </button>
           </nav>
 
-          {/* Live Backend Health Pill */}
           <div className="flex items-center gap-2.5">
             <div
               className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ${
@@ -150,53 +234,76 @@ export function App() {
           </div>
         )}
 
-        {activeTab === 'storefront' ? (
-          <section className="space-y-6">
-            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+        {lastOrder && (
+          <div className="mb-6 flex items-start justify-between gap-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
               <div>
-                <h2 className="text-2xl font-semibold tracking-tight text-white">
-                  Live Inventory Feed
-                </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Connected to <span className="font-mono text-slate-300">GET /inventory</span>.
-                  We&apos;ll turn these into full product cards + cart on Day 2.
+                <p className="font-semibold text-white">
+                  Order Confirmed —{' '}
+                  <span className="font-mono text-emerald-300">
+                    {lastOrder.id}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-xs text-emerald-200/80">
+                  Customer: <span className="font-medium">{lastOrder.customerId}</span>{' '}
+                  · Status: <span className="font-medium">{lastOrder.status}</span> ·
+                  Total:{' '}
+                  <span className="font-semibold tabular-nums">
+                    {formatMoney(lastOrder.total)}
+                  </span>
                 </p>
               </div>
-              <span className="text-xs text-slate-500">
-                {inventory.length} SKU{inventory.length === 1 ? '' : 's'} loaded
-              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setLastOrder(null)}
+              className="rounded-lg p-1 text-emerald-300 transition hover:bg-emerald-500/20 hover:text-white"
+              aria-label="Dismiss order confirmation"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {inventory.map((item) => (
-                <div
-                  key={item.sku}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:border-indigo-500/40"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-lg bg-slate-800 px-2.5 py-1 font-mono text-xs font-medium text-indigo-300">
-                      {item.sku}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        item.available > 0
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'bg-rose-500/15 text-rose-300'
-                      }`}
-                    >
-                      {item.available > 0 ? 'In Stock' : 'Out of Stock'}
-                    </span>
-                  </div>
-                  <p className="mt-4 text-3xl font-semibold tabular-nums text-white">
-                    {item.available}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Units available in SQLite
+        {activeTab === 'storefront' ? (
+          <div className="grid gap-8 lg:grid-cols-3">
+            <section className="space-y-5 lg:col-span-2">
+              <div className="flex items-end justify-between">
+                <div>
+                  <h2 className="text-2xl font-semibold tracking-tight text-white">
+                    Storefront Catalog
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Live stock synced from SQLite. Add items to build an order.
                   </p>
                 </div>
-              ))}
+                <span className="text-xs text-slate-500">
+                  {inventory.length} SKU{inventory.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <ProductCatalog
+                inventory={inventory}
+                cart={cart}
+                onAdd={handleAddToCart}
+                onUpdateQty={handleUpdateQty}
+              />
+            </section>
+
+            <div>
+              <CartSidebar
+                cart={cart}
+                inventory={inventory}
+                onUpdateQty={handleUpdateQty}
+                onRemove={handleRemoveFromCart}
+                onClear={handleClearCart}
+                onCheckout={handleCheckout}
+                submitting={submitting}
+                checkoutError={checkoutError}
+              />
             </div>
-          </section>
+          </div>
         ) : (
           <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-10 text-center">
             <ClipboardList className="mx-auto h-10 w-10 text-slate-500" />

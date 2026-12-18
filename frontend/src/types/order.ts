@@ -13,7 +13,7 @@ export interface MoneyDto {
 
 export interface OrderItemDto {
     sku: string;
-    nmae: string;
+    name: string;
     quantity: number;
     unitPrice: MoneyDto;
 }
