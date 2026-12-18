@@ -18,7 +18,7 @@ export const OPENAPI_SPEC = {
     },
     '/inventory': {
       get: {
-        summary: 'List current SKu inventory stock',
+        summary: 'List current SKU inventory stock',
         responses: {
           '200': {
             description: 'Available stock per SKU',
@@ -28,6 +28,30 @@ export const OPENAPI_SPEC = {
               },
             },
           },
+        },
+      },
+    },
+        '/inventory/restock': {
+      post: {
+        summary: 'Add stock units to an existing or new SKU',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['sku', 'quantity'],
+                properties: {
+                  sku: { type: 'string', example: 'SKU-1' },
+                  quantity: { type: 'integer', minimum: 1, example: 10 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Updated stock item ({ sku, available })' },
+          '400': { description: 'Validation error' },
         },
       },
     },

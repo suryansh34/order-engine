@@ -24,6 +24,22 @@ export class InMemoryInventoryService implements InventoryService {
             .map(([sku, available]) => ({ sku, available}));
         return Promise.resolve(items);
     }
+    // restock
+      restock(sku: string, quantity: number): Promise<InventoryStockItem> {
+    if (!sku.trim()) {
+      return Promise.reject(new RangeError('SKU must not be empty'));
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      return Promise.reject(
+        new RangeError(`Restock quantity must be a positive integer, got ${quantity}`),
+      );
+    }
+
+    const nextAvailable = this.getStock(sku) + quantity;
+    this.stock.set(sku, nextAvailable);
+    return Promise.resolve({ sku, available: nextAvailable });
+  }
+
 
     reserve(orderId: string, items: readonly OrderItem[]): Promise<void> {
         const requestedBySku = new Map<string, number>();

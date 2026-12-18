@@ -75,6 +75,29 @@ export class SqliteInventoryService implements InventoryService {
         );
     }
 
+    // restock
+    restock(sku: string, quantity: number): Promise<InventoryStockItem> {
+    if (!sku.trim()) {
+      return Promise.reject(new RangeError('SKU must not be empty'));
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      return Promise.reject(
+        new RangeError(`Restock quantity must be a positive integer, got ${quantity}`),
+      );
+    }
+
+    this.db
+      .prepare(
+        `INSERT INTO inventory_stock (sku, available)
+         VALUES (?, ?)
+         ON CONFLICT(sku) DO UPDATE SET available = inventory_stock.available + excluded.available`,
+      )
+      .run(sku, quantity);
+
+    return Promise.resolve({ sku, available: this.getStock(sku) });
+  }
+
+
     reserve(orderId: string, items: readonly OrderItem[]): Promise<void> {
         const requestedBySku = new Map<string, number>();
         for(const item of items) {

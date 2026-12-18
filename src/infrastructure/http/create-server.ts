@@ -123,6 +123,15 @@ async function handleRequest(
       sendJson(res, 200, { items, count: items.length });
       return;
     }
+    
+        if (method === 'POST' && path === '/inventory/restock') {
+      const { parsed } = await readJsonBody(req);
+      const { sku, quantity } = parseRestockBody(parsed);
+      const updated = await orderService.restockInventory(sku, quantity);
+      sendJson(res, 200, updated);
+      return;
+    }
+
 
     if(method === 'GET' && path === '/openapi.json' ){
       sendJson(res, 200, OPENAPI_SPEC);
@@ -344,4 +353,24 @@ function parseListOrdersQuery(searchParams: URLSearchParams): OrderListFilter {
   }
 
   return filter;
+}
+
+function parseRestockBody(body: unknown): { sku: string; quantity: number } {
+  if (typeof body !== 'object' || body === null) {
+    throw new HttpValidationError('Request body must be a JSON object');
+  }
+
+  const record = body as Record<string, unknown>;
+  if (typeof record.sku !== 'string' || record.sku.trim().length === 0) {
+    throw new HttpValidationError('sku must be a non-empty string');
+  }
+  if (
+    typeof record.quantity !== 'number' ||
+    !Number.isInteger(record.quantity) ||
+    record.quantity <= 0
+  ) {
+    throw new HttpValidationError('quantity must be a positive integer');
+  }
+
+  return { sku: record.sku.trim(), quantity: record.quantity };
 }

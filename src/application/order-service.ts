@@ -135,8 +135,11 @@ export class OrderService {
     // list Inventory
     async listInventory(): Promise<InventoryStockItem[]> {
             return this.deps.inventory.listStock();
-        }
+    }
 
+    restockInventory(sku: string, quantity: number): Promise<InventoryStockItem> {
+        return this.deps.inventory.restock(sku, quantity);
+    }
 
     private async requireOrder(orderId: string): Promise<Order> {
         const order = await this.deps.orders.findById(orderId);

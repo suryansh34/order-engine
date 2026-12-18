@@ -2,6 +2,7 @@ import type {
     ApiErrorBody,
     HealthResponse,
     InventoryResponse,
+    InventoryStockItem,
     OrderDto,
     OrderStatus,
     OrdersListResponse,
@@ -127,3 +128,14 @@ export function runOrderAction(
     { method: 'POST' },
   );
 }
+
+export function restockInventory(
+  sku: string,
+  quantity: number,
+): Promise<InventoryStockItem> {
+  return apiRequest<InventoryStockItem>('/inventory/restock', {
+    method: 'POST',
+    body: JSON.stringify({ sku, quantity }),
+  });
+}
+

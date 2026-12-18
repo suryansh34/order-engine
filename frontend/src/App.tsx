@@ -1,4 +1,3 @@
-import { OrdersDashboard } from './components/OrdersDashboard';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -16,10 +15,12 @@ import {
   getHealth,
   getInventory,
   placeOrder,
-  type OrderAction
+  restockInventory,
+  type OrderAction,
 } from './api/client';
-import { OrderDetailDrawer } from './components/OrderDetailDrawer';
 import { CartSidebar } from './components/CartSidebar';
+import { OrderDetailDrawer } from './components/OrderDetailDrawer';
+import { OrdersDashboard } from './components/OrdersDashboard';
 import { ProductCatalog } from './components/ProductCatalog';
 import { formatMoney } from './data/catalog';
 import type {
@@ -43,8 +44,7 @@ export function App() {
   const [lastOrder, setLastOrder] = useState<OrderDto | null>(null);
   const [ordersRefreshSignal, setOrdersRefreshSignal] = useState(0);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-
-
+  const [restockingSku, setRestockingSku] = useState<string | null>(null);
 
   const loadInitialData = useCallback(async () => {
     setLoading(true);
@@ -137,7 +137,7 @@ export function App() {
     }
   };
 
-    const handleOrderUpdated = async (_updated: OrderDto, action: OrderAction) => {
+  const handleOrderUpdated = async (_updated: OrderDto, action: OrderAction) => {
     setOrdersRefreshSignal((prev) => prev + 1);
     if (action === 'cancel') {
       const updatedInventory = await getInventory();
@@ -145,6 +145,22 @@ export function App() {
     }
   };
 
+  const handleRestock = async (sku: string, quantity: number) => {
+    setRestockingSku(sku);
+    setHealthError(null);
+    try {
+      const updated = await restockInventory(sku, quantity);
+      setInventory((prev) =>
+        prev.map((item) => (item.sku === updated.sku ? updated : item)),
+      );
+    } catch (err) {
+      setHealthError(
+        err instanceof Error ? err.message : `Failed to restock ${sku}`,
+      );
+    } finally {
+      setRestockingSku(null);
+    }
+  };
 
   const isHealthy = health?.status === 'ok';
 
@@ -263,9 +279,10 @@ export function App() {
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-emerald-200/80">
-                  Customer: <span className="font-medium">{lastOrder.customerId}</span>{' '}
-                  · Status: <span className="font-medium">{lastOrder.status}</span> ·
-                  Total:{' '}
+                  Customer:{' '}
+                  <span className="font-medium">{lastOrder.customerId}</span> ·
+                  Status: <span className="font-medium">{lastOrder.status}</span>{' '}
+                  · Total:{' '}
                   <span className="font-semibold tabular-nums">
                     {formatMoney(lastOrder.total)}
                   </span>
@@ -305,6 +322,8 @@ export function App() {
                 cart={cart}
                 onAdd={handleAddToCart}
                 onUpdateQty={handleUpdateQty}
+                onRestock={handleRestock}
+                restockingSku={restockingSku}
               />
             </section>
 
@@ -322,10 +341,14 @@ export function App() {
             </div>
           </div>
         ) : (
-          <OrdersDashboard refreshSignal={ordersRefreshSignal} onSelectOrder={(order) => setSelectedOrderId(order.id)} />
+          <OrdersDashboard
+            refreshSignal={ordersRefreshSignal}
+            onSelectOrder={(order) => setSelectedOrderId(order.id)}
+          />
         )}
       </main>
-        <OrderDetailDrawer
+
+      <OrderDetailDrawer
         orderId={selectedOrderId}
         onClose={() => setSelectedOrderId(null)}
         onOrderUpdated={(updated, action) =>

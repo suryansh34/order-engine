@@ -7,6 +7,8 @@ interface ProductCatalogProps {
   cart: OrderItemDto[];
   onAdd: (item: OrderItemDto) => void;
   onUpdateQty: (sku: string, delta: number, maxAvailable: number) => void;
+  onRestock: (sku: string, quantity: number) => Promise<void>;
+  restockingSku: string | null;
 }
 
 export function ProductCatalog({
@@ -14,6 +16,8 @@ export function ProductCatalog({
   cart,
   onAdd,
   onUpdateQty,
+  onRestock,
+  restockingSku,
 }: ProductCatalogProps) {
   if (inventory.length === 0) {
     return (
@@ -119,6 +123,16 @@ export function ProductCatalog({
                   </button>
                 </div>
               )}
+
+              <button
+                type="button"
+                disabled={restockingSku === stock.sku}
+                onClick={() => void onRestock(stock.sku, 5)}
+                className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {restockingSku === stock.sku ? 'Restocking...' : 'Restock +5'}
+              </button>
             </div>
           </article>
         );

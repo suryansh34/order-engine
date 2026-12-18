@@ -30,6 +30,8 @@ export interface InventoryService {
     release(orderId: string, items: readonly OrderItem[]): Promise<void>;
     // listStock()
     listStock(): Promise<InventoryStockItem[]>
+    // restock
+    restock(sku: string, quantity: number): Promise<InventoryStockItem>;
 }
 
 export interface PaymentGateway {
