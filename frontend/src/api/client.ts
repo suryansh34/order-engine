@@ -3,6 +3,8 @@ import type {
     HealthResponse,
     InventoryResponse,
     OrderDto,
+    OrderStatus,
+    OrdersListResponse,
     CreateOrderRequest
 } from '../types/order';
 
@@ -70,4 +72,35 @@ export function placeOrder (
         headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey }: undefined,
         body: JSON.stringify(input),
     });
+}
+
+// listOrder
+
+export interface ListOrdersParams {
+  customerId?: string;
+  status?: OrderStatus;
+  limit?: number;
+  offset?: number;
+}
+
+export function listOrders(
+  params: ListOrdersParams = {},
+): Promise<OrdersListResponse> {
+  const query = new URLSearchParams();
+
+  if (params.customerId?.trim()) {
+    query.set('customerId', params.customerId.trim());
+  }
+  if (params.status) {
+    query.set('status', params.status);
+  }
+  if (typeof params.limit === 'number') {
+    query.set('limit', String(params.limit));
+  }
+  if (typeof params.offset === 'number') {
+    query.set('offset', String(params.offset));
+  }
+
+  const qs = query.toString();
+  return apiRequest<OrdersListResponse>(`/orders${qs ? `?${qs}` : ''}`);
 }

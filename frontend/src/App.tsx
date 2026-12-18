@@ -1,3 +1,4 @@
+import { OrdersDashboard } from './components/OrdersDashboard';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -38,6 +39,8 @@ export function App() {
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<OrderDto | null>(null);
+  const [ordersRefreshSignal, setOrdersRefreshSignal] = useState(0);
+
 
   const loadInitialData = useCallback(async () => {
     setLoading(true);
@@ -116,6 +119,7 @@ export function App() {
 
       const updatedInventory = await getInventory();
       setInventory(updatedInventory.items);
+      setOrdersRefreshSignal((prev) => prev + 1);
     } catch (err) {
       if (err instanceof ApiError) {
         setCheckoutError(`${err.errorCode} (${err.statusCode}): ${err.message}`);
@@ -305,16 +309,7 @@ export function App() {
             </div>
           </div>
         ) : (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-10 text-center">
-            <ClipboardList className="mx-auto h-10 w-10 text-slate-500" />
-            <h2 className="mt-3 text-lg font-semibold text-white">
-              Orders Dashboard Coming on Day 4
-            </h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Here you&apos;ll filter orders, inspect domain event timelines, and
-              trigger Pay / Fulfill / Ship / Cancel actions.
-            </p>
-          </section>
+          <OrdersDashboard refreshSignal={ordersRefreshSignal} />
         )}
       </main>
     </div>
