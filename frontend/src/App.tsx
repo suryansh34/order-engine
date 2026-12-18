@@ -55,7 +55,11 @@ export function App() {
         getInventory(),
       ]);
       setHealth(healthRes);
-      setInventory(inventoryRes.items);
+      if (!Array.isArray(inventoryRes?.items)) {
+  throw new Error('Unexpected response from GET /inventory');
+}
+setInventory(inventoryRes.items);
+
     } catch (err) {
       setHealth(null);
       setHealthError(
