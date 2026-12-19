@@ -56,7 +56,7 @@ export async function apiRequest<T> (
 }
 
 export function getHealth(): Promise<HealthResponse> {
-    return apiRequest<HealthResponse>('/health');
+    return apiRequest<HealthResponse>('/status');
 }
 
 export function getInventory(): Promise<InventoryResponse> {

@@ -8,7 +8,7 @@ POST pay, fulfill, ship, cancel -> 200
 !parsePlaceOrderBody validates the raw JSON payload before it ever touches your domain layer, throwing HttpValidationError (400) for bad input.
  */
 import { OPENAPI_SPEC } from './openapi.js';
-// SWAGGER_HTML
+// SWAGGER_HTML for Backend UI
 const SWAGGER_HTML = `<!doctype html>
 <html lang="en">
   <head>
@@ -100,7 +100,7 @@ async function handleRequest(
     }
 
 
-    if (method === 'GET' && path === '/health') {
+    if (method === 'GET' && (path === '/health' || path === '/status')) {
       if(options?.healthCheck) {
         try {
           const healthy = options.healthCheck();
